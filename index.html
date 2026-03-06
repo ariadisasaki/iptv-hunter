@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>IPTV Stream Hunter</title>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+<style>
+
+body{
+background:#0f172a;
+color:#fff;
+font-family:Arial;
+padding:20px;
+}
+
+h1{
+color:#22c55e;
+}
+
+input{
+width:100%;
+padding:10px;
+margin:10px 0;
+border-radius:6px;
+border:none;
+}
+
+button{
+padding:10px 15px;
+margin:5px;
+border:none;
+border-radius:6px;
+background:#22c55e;
+cursor:pointer;
+}
+
+.result{
+margin-top:20px;
+background:#111827;
+padding:15px;
+border-radius:6px;
+}
+
+.stream{
+background:#020617;
+padding:10px;
+margin:10px 0;
+border-radius:6px;
+word-break:break-all;
+}
+
+textarea{
+width:100%;
+height:150px;
+background:black;
+color:#0f0;
+}
+
+video{
+width:100%;
+margin-top:20px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>IPTV STREAM HUNTER</h1>
+
+<input id="url" placeholder="Paste embed / video page URL">
+
+<button onclick="scan()">SCAN STREAM</button>
+<button onclick="clearResult()">CLEAR</button>
+
+<div class="result" id="result"></div>
+
+<video id="player" controls></video>
+
+<script>
+
+const WORKER="https://your-worker.workers.dev";
+
+function clearResult(){
+document.getElementById("result").innerHTML="";
+}
+
+async function scan(){
+
+const url=document.getElementById("url").value;
+
+const result=document.getElementById("result");
+
+result.innerHTML="Scanning page...";
+
+try{
+
+const res=await fetch("https://api.allorigins.win/raw?url="+encodeURIComponent(url));
+
+const text=await res.text();
+
+scanStreams(text);
+
+}catch(e){
+
+result.innerHTML="Fetch failed";
+
+}
+
+}
+
+function scanStreams(text){
+
+const regex=/(https?:\/\/[^"' ]+\.(m3u8|mpd|mp4|ts)[^"' ]*)/g;
+
+const matches=[...new Set(text.match(regex))];
+
+if(!matches.length){
+
+document.getElementById("result").innerHTML="❌ No stream found";
+
+return;
+
+}
+
+let html="";
+let playlist="#EXTM3U\n";
+
+matches.forEach((link,i)=>{
+
+const proxy=WORKER+"/proxy?url="+encodeURIComponent(link);
+
+playlist+=`#EXTINF:-1,Stream ${i+1}\n${proxy}\n`;
+
+html+=`
+
+<div class="stream">
+
+<b>Stream ${i+1}</b><br>
+
+Original:<br>
+${link}<br><br>
+
+Proxy:<br>
+${proxy}<br><br>
+
+<button onclick="copy('${proxy}')">Copy Proxy</button>
+<button onclick="play('${proxy}')">Test Player</button>
+
+</div>
+
+`;
+
+});
+
+html+=`
+
+<h3>Generated M3U Playlist</h3>
+
+<textarea>${playlist}</textarea>
+
+`;
+
+document.getElementById("result").innerHTML=html;
+
+}
+
+function copy(text){
+
+navigator.clipboard.writeText(text);
+
+alert("Copied");
+
+}
+
+function play(url){
+
+const video=document.getElementById("player");
+
+if(Hls.isSupported()){
+
+const hls=new Hls();
+
+hls.loadSource(url);
+
+hls.attachMedia(video);
+
+}else{
+
+video.src=url;
+
+}
+
+}
+
+</script>
+
+</body>
+</html>
